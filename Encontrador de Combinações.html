@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Encontrador de Combinações</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen p-6">
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-xl p-8">
+            <div class="flex items-center gap-3 mb-6">
+                <svg class="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                </svg>
+                <h1 class="text-3xl font-bold text-gray-800">Encontrador de Combinações</h1>
+            </div>
+
+            <!-- Alerta -->
+            <div id="alert" class="mb-6 bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded hidden">
+                <div class="flex items-start gap-3">
+                    <svg class="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <div class="text-sm text-yellow-800">
+                        <strong>Lista grande detectada (<span id="alertCount"></span> valores).</strong> O algoritmo está otimizado, mas com muitos valores pode demorar um pouco.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Valor Alvo -->
+            <div class="mb-6">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Valor Alvo (R$)</label>
+                <input type="text" id="targetValue" value="49.94" placeholder="49.94" class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none text-lg">
+            </div>
+
+            <!-- Tamanho máximo -->
+            <div class="mb-6">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Máximo de itens por combinação</label>
+                <input type="number" id="maxSize" value="10" min="1" max="50" class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none text-lg">
+            </div>
+
+            <!-- Lista de Valores -->
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="block text-sm font-semibold text-gray-700">
+                        Lista de Valores Disponíveis (<span id="valueCount">0</span> itens)
+                    </label>
+                    <button onclick="clearAll()" class="text-sm text-red-600 hover:text-red-800 font-medium">Limpar tudo</button>
+                </div>
+                <div class="flex flex-col gap-2 mb-3">
+                    <textarea id="inputValues" placeholder="Cole sua lista aqui (separada por espaço ou quebra de linha)&#10;Ex: 10.50 25.00 14.44&#10;ou um valor por linha" class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none resize-none" rows="3"></textarea>
+                    <button onclick="addValues()" class="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        Adicionar Valores
+                    </button>
+                </div>
+                <div id="valuesList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto p-2 bg-gray-50 rounded-lg hidden"></div>
+            </div>
+
+            <!-- Botão Buscar -->
+            <button id="searchBtn" onclick="findCombinations()" class="w-full py-4 bg-indigo-600 text-white text-lg font-semibold rounded-lg hover:bg-indigo-700 transition-colors disabled:bg-gray-400">
+                Buscar Combinações
+            </button>
+
+            <!-- Resultados -->
+            <div id="results" class="mt-8 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4"></h2>
+                <div id="resultsList" class="space-y-4 max-h-96 overflow-y-auto"></div>
+            </div>
+
+            <div id="noResults" class="mt-8 text-center text-gray-500 hidden">
+                Clique em "Buscar Combinações" para encontrar as combinações possíveis
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let values = [];
+
+        function updateUI() {
+            const count = values.length;
+            document.getElementById('valueCount').textContent = count;
+            
+            const alert = document.getElementById('alert');
+            if (count > 100) {
+                alert.classList.remove('hidden');
+                document.getElementById('alertCount').textContent = count;
+            } else {
+                alert.classList.add('hidden');
+            }
+
+            const valuesList = document.getElementById('valuesList');
+            if (count > 0 && count <= 50) {
+                valuesList.classList.remove('hidden');
+                valuesList.innerHTML = values.map((v, i) => `
+                    <div class="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-gray-200">
+                        <span class="font-medium text-gray-700 text-sm">R$ ${parseFloat(v).toFixed(2).replace('.', ',')}</span>
+                        <button onclick="removeValue(${i})" class="text-red-500 hover:text-red-700">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </div>
+                `).join('');
+            } else {
+                valuesList.classList.add('hidden');
+            }
+
+            document.getElementById('noResults').classList.remove('hidden');
+            document.getElementById('results').classList.add('hidden');
+        }
+
+        function addValues() {
+            const input = document.getElementById('inputValues');
+            const text = input.value;
+            
+            const newValues = text
+                .split(/[\n;\s\t]+/)
+                .map(v => {
+                    // Remove espaços e trata formato brasileiro
+                    v = v.trim();
+                    // Remove pontos (separador de milhar) e troca vírgula por ponto (decimal)
+                    v = v.replace(/\./g, '').replace(',', '.');
+                    return v;
+                })
+                .filter(v => v && !isNaN(parseFloat(v)))
+                .map(v => parseFloat(v));
+            
+            if (newValues.length > 0) {
+                values.push(...newValues);
+                input.value = '';
+                updateUI();
+            }
+        }
+
+        function removeValue(index) {
+            values.splice(index, 1);
+            updateUI();
+        }
+
+        function clearAll() {
+            values = [];
+            updateUI();
+        }
+
+        function findCombinations() {
+            const btn = document.getElementById('searchBtn');
+            btn.disabled = true;
+            btn.textContent = 'Buscando...';
+
+            setTimeout(() => {
+                const target = Math.round(parseFloat(document.getElementById('targetValue').value.replace(',', '.')) * 100);
+                const maxSize = parseInt(document.getElementById('maxSize').value) || 10;
+                
+                const nums = values.map((v, idx) => ({
+                    value: Math.round(v * 100),
+                    original: v,
+                    index: idx
+                }));
+
+                const results = [];
+                const maxResults = 50;
+
+                function findSubsets(index, current, sum) {
+                    if (results.length >= maxResults) return;
+                    
+                    if (sum === target && current.length > 0) {
+                        results.push([...current]);
+                        return;
+                    }
+
+                    if (index >= nums.length || sum > target || current.length >= maxSize) {
+                        return;
+                    }
+
+                    for (let i = index; i < nums.length && results.length < maxResults; i++) {
+                        if (sum + nums[i].value <= target) {
+                            current.push(nums[i]);
+                            findSubsets(i + 1, current, sum + nums[i].value);
+                            current.pop();
+                        }
+                    }
+                }
+
+                nums.sort((a, b) => b.value - a.value);
+                findSubsets(0, [], 0);
+                results.sort((a, b) => a.length - b.length);
+
+                displayResults(results);
+                
+                btn.disabled = false;
+                btn.textContent = 'Buscar Combinações';
+            }, 100);
+        }
+
+        function displayResults(results) {
+            const resultsDiv = document.getElementById('results');
+            const resultsList = document.getElementById('resultsList');
+            const noResults = document.getElementById('noResults');
+
+            if (results.length > 0) {
+                resultsDiv.classList.remove('hidden');
+                noResults.classList.add('hidden');
+                
+                const title = resultsDiv.querySelector('h2');
+                title.textContent = `${results.length} Combinação(ões) Encontrada(s)${results.length >= 50 ? ' (limitado a 50)' : ''}`;
+
+                resultsList.innerHTML = results.map((combination, idx) => {
+                    const sum = combination.reduce((acc, item) => acc + item.original, 0);
+                    return `
+                        <div class="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-lg p-4">
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="text-sm font-semibold text-gray-600">Combinação #${idx + 1} (${combination.length} itens)</span>
+                                <span class="text-lg font-bold text-green-700">R$ ${sum.toFixed(2).replace('.', ',')}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                ${combination.map(item => `
+                                    <span class="px-3 py-1 bg-white border border-green-300 rounded-full text-sm font-medium text-gray-700">
+                                        R$ ${item.original.toFixed(2).replace('.', ',')}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                resultsDiv.classList.add('hidden');
+                noResults.classList.remove('hidden');
+                noResults.textContent = 'Nenhuma combinação encontrada para este valor.';
+            }
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
